@@ -94,9 +94,14 @@ export default class LocalizationPlugin {
    * Sends the preferred language list to Flutter.
    * A language that already has a region keeps it. A language without a region
    * gets the current system region, matching the list iOS puts in preferredLanguages.
+   * An empty preferred language list is not sent so Flutter keeps its current
+   * locale, matching the iOS behavior in FlutterEngine.m onLocaleUpdated.
    */
   sendLocaleToFlutter(): void {
     let languages: Array<string> = i18n.System.getPreferredLanguageList();
+    if (languages.length === 0) {
+      return;
+    }
     let systemRegion: string = i18n.System.getSystemRegion();
     let data: Array<string> = [];
     for (let i = 0; i < languages.length; i++) {
