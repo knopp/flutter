@@ -52,6 +52,74 @@ export default function LocalizationPluginTest() {
       localizationPlugin.sendLocaleToFlutter();
     })
 
+    it('languageIdWithRegion returns original when system region is empty', 0, () => {
+      expect(localizationPlugin.languageIdWithRegion('en', '')).assertEqual('en');
+      expect(localizationPlugin.languageIdWithRegion('zh-Hans', '')).assertEqual('zh-Hans');
+    })
+
+    it('languageIdWithRegion returns original when locale already has a region', 0, () => {
+      expect(localizationPlugin.languageIdWithRegion('zh-Hans-CN', 'US')).assertEqual('zh-Hans-CN');
+      expect(localizationPlugin.languageIdWithRegion('en-US', 'CN')).assertEqual('en-US');
+      expect(localizationPlugin.languageIdWithRegion('fr-FR', 'CN')).assertEqual('fr-FR');
+    })
+
+    it('languageIdWithRegion appends system region after script', 0, () => {
+      expect(localizationPlugin.languageIdWithRegion('zh-Hans', 'CN')).assertEqual('zh-Hans-CN');
+      expect(localizationPlugin.languageIdWithRegion('zh-Hant', 'TW')).assertEqual('zh-Hant-TW');
+    })
+
+    it('languageIdWithRegion appends system region to language only', 0, () => {
+      expect(localizationPlugin.languageIdWithRegion('en', 'US')).assertEqual('en-US');
+      expect(localizationPlugin.languageIdWithRegion('fr', 'FR')).assertEqual('fr-FR');
+    })
+
+    it('languageIdWithRegion returns original when parsed language is empty', 0, () => {
+      const candidates: string[] = new Array<string>();
+      candidates.push('');
+      candidates.push('-');
+      candidates.push('--');
+      let found: boolean = false;
+      for (let i = 0; i < candidates.length; i++) {
+        const id: string = candidates[i];
+        try {
+          const probe = new intl.Locale(id);
+          if (probe.language.length === 0) {
+            expect(localizationPlugin.languageIdWithRegion(id, 'CN')).assertEqual(id);
+            found = true;
+            break;
+          }
+        } catch (e) {
+        }
+      }
+      if (!found) {
+        expect(localizationPlugin.languageIdWithRegion('en-US', 'CN')).assertEqual('en-US');
+      }
+    })
+
+    it('composed preferred locales become a 4 field setLocale payload', 0, () => {
+      const recorder = new RecordingInvoke();
+      (localizationChannel as Any).channel = recorder as Any;
+      const preferred: string[] = new Array<string>();
+      preferred.push(localizationPlugin.languageIdWithRegion('en', 'CN'));
+      preferred.push(localizationPlugin.languageIdWithRegion('zh-Hans', 'CN'));
+      preferred.push(localizationPlugin.languageIdWithRegion('fr-FR', 'CN'));
+      localizationChannel.sendLocales(preferred);
+      expect(recorder.method).assertEqual('setLocale');
+      expect(recorder.args.length).assertEqual(12);
+      expect(recorder.args[0]).assertEqual('en');
+      expect(recorder.args[1]).assertEqual('CN');
+      expect(recorder.args[2]).assertEqual('');
+      expect(recorder.args[3]).assertEqual('');
+      expect(recorder.args[4]).assertEqual('zh');
+      expect(recorder.args[5]).assertEqual('CN');
+      expect(recorder.args[6]).assertEqual('Hans');
+      expect(recorder.args[7]).assertEqual('');
+      expect(recorder.args[8]).assertEqual('fr');
+      expect(recorder.args[9]).assertEqual('FR');
+      expect(recorder.args[10]).assertEqual('');
+      expect(recorder.args[11]).assertEqual('');
+    })
+
     it('localeFromString script input resolves to the system default locale', 0, () => {
       // Known production quirk, intentionally documented instead of hidden:
       // localeFromString composes lang-REGION-script ('zh-CN-Hans') instead of
@@ -102,4 +170,15 @@ export default function LocalizationPluginTest() {
       expect(locale.language).assertEqual(probe.language);
     })
   })
+}
+
+/** Records the last MethodChannel.invokeMethod call. */
+class RecordingInvoke {
+  method: string = '';
+  args: string[] = new Array<string>();
+
+  invokeMethod(method: string, args: Any): void {
+    this.method = method;
+    this.args = args as string[];
+  }
 }
