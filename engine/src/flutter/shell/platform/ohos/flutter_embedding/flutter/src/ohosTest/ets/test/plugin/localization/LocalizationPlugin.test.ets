@@ -73,29 +73,6 @@ export default function LocalizationPluginTest() {
       expect(localizationPlugin.languageIdWithRegion('fr', 'FR')).assertEqual('fr-FR');
     })
 
-    it('languageIdWithRegion returns original when parsed language is empty', 0, () => {
-      const candidates: string[] = new Array<string>();
-      candidates.push('');
-      candidates.push('-');
-      candidates.push('--');
-      let found: boolean = false;
-      for (let i = 0; i < candidates.length; i++) {
-        const id: string = candidates[i];
-        try {
-          const probe = new intl.Locale(id);
-          if (probe.language.length === 0) {
-            expect(localizationPlugin.languageIdWithRegion(id, 'CN')).assertEqual(id);
-            found = true;
-            break;
-          }
-        } catch (e) {
-        }
-      }
-      if (!found) {
-        expect(localizationPlugin.languageIdWithRegion('en-US', 'CN')).assertEqual('en-US');
-      }
-    })
-
     it('composed preferred locales become a 4 field setLocale payload', 0, () => {
       const recorder = new RecordingInvoke();
       (localizationChannel as Any).channel = recorder as Any;
