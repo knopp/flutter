@@ -91,13 +91,39 @@ export default class LocalizationPlugin {
   }
 
   /**
-   * Sends the system locale to Flutter.
+   * Sends the preferred language list to Flutter.
+   * A language that already has a region keeps it. A language without a region
+   * gets the current system region, matching the list iOS puts in preferredLanguages.
+   * An empty preferred language list is not sent so Flutter keeps its current
+   * locale, matching the iOS behavior in FlutterEngine.m onLocaleUpdated.
    */
   sendLocaleToFlutter(): void {
-    let systemLocale: string = i18n.System.getSystemLocale();
+    let languages: Array<string> = i18n.System.getPreferredLanguageList();
+    if (languages.length === 0) {
+      return;
+    }
+    let systemRegion: string = i18n.System.getSystemRegion();
     let data: Array<string> = [];
-    data.push(systemLocale);
+    for (let i = 0; i < languages.length; i++) {
+      data.push(this.languageIdWithRegion(languages[i], systemRegion));
+    }
     this.localizationChannel.sendLocales(data);
+  }
+
+  /**
+   * Returns the language id unchanged when it already has a region.
+   * Otherwise appends systemRegion, keeping the script when one is present.
+   * Not private so unit tests can call each synthesis branch directly.
+   */
+  languageIdWithRegion(languageId: string, systemRegion: string): string {
+    let locale: intl.Locale = new intl.Locale(languageId);
+    if (systemRegion.length === 0 || locale.language.length === 0 || locale.region.length > 0) {
+      return languageId;
+    }
+    if (locale.script.length > 0) {
+      return locale.language + '-' + locale.script + '-' + systemRegion;
+    }
+    return locale.language + '-' + systemRegion;
   }
 
   /**
