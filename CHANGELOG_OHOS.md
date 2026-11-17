@@ -1,5 +1,40 @@
 # Changelog
 
+<a id="version20261113"></a>
+
+## 3.41.9+ohos-1.0.4 - `2026-11-13`
+
+### Added
+
+- feat(Ohos): forward --trace-systrace to ohos device [!2345](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2345)
+- feat: add --use-ccache option to ohos.py to enable ccache engine builds [!2228](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2228)
+- feat(Upgrade): support upgrading to the latest OHOS stable release tag [!2049](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2049)
+
+### Fixed
+
+- Fix mouse click not working on non-topmost platform views in multi-platformview scenarios [!2389](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2389)
+- fix(Embedding): reply exactly once on system channel method calls [!2332](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2332)
+- [3.41]fix(Impeller): convert texture color space for wide-gamut rendering [!2304](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2304)
+- fix(Napi): check napi create failures before invoking JS [!2328](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2328)
+- fix(OhosDevices): only parse valid hdc target lines as devices [!2360](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2360)
+- fix(OhosValidator): implement validateImpl only and keep base timing wrapper [!2363](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2363)
+- fix(Embedding): catch promise rejections, annotate @throws and fix null delegate crash [!2348](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2348)
+- fix: send preferred locales to Flutter; fix: attach system region to preferred locales that lack one; fix: drop empty preferred-locale fallback; fix: skip sending empty preferred locale list to Flutter [!2110](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2110)
+- fix(ohos): invalidate pending GPU reclaim restores when surface is destroyed; fix(ohos): restore rendering after surface teardown and recreation [!2270](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2270)
+- fix(Embedding): apply system font weight scale on cold start [!2264](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2264)
+- fix: honor embedded GIF loop count on OHOS [!2246](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2246)
+- fix: Adapt the DevEco signature configuration to the new version [!2213](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2213)
+- fix(Widgets): expose dismissible ModalBarrier semantics on OHOS [!2230](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2230)
+- Fix PlatformView touch/mouse/axis coordinate space errors and left-click offset on windowed HarmonyOS PC [!2179](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2179)
+- fix: SystemMouseCursors on OHOS [!2081](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2081)
+- fix: add missing space after --unuse-bisheng and stop swallowing gn failures [!2210](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2210)
+- fix(FlutterView): use window effective density for viewport dpr updates [!2194](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2194)
+- fix(Upgrade): prefer the +ohos tag naming over the legacy -ohos one [!2188](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2188)
+- fix cursor selection range issue [!2150](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2150)
+- fix(PlatformView): move affine transform to a separate channel message [!2125](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2125)
+- fix(ohos): map custom hvigor build modes to standard flutter modes [!2005](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2005)
+- fix: decode negative BigInt in standard message codecs [!2083](https://gitcode.com/CPF-Flutter/flutter_flutter/merge_requests/2083)
+
 <a id="version20261024"></a>
 
 ## 3.41.9+ohos-1.0.4-beta - `2026-10-24`
