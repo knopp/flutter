@@ -481,7 +481,7 @@ export default class TouchEventProcessor {
           // affine stored at layout time (PlatformViewsController.offset).
           TouchEventProcessor.applyAffineTransform(touchEvent, params['affineTransform'] as Array<number> | undefined);
           let nodeController = params['nodeController'] as EmbeddingNodeController;
-          nodeController.postEvent(touchEvent);
+          let consumed = nodeController.postEvent(touchEvent);
           this.rememberPostedTouchEvent(params, touchEvent);
           // Keep the text-input handoff check on the same path that delivers
           // touch events to ArkUI. postTouchEvent can run more than once for a
@@ -491,6 +491,17 @@ export default class TouchEventProcessor {
             params['textInputHandoffOnTouch'] as TextInputHandoffOnTouch | undefined;
           if (textInputHandoffOnTouch != undefined) {
             textInputHandoffOnTouch(touchEvent.type == TouchType.Down);
+          }
+          // 'down' is per-view state, so multiple platform views can be
+          // active at once (multi-touch on non-overlapping views, or a
+          // translucent overlap). Posting must stop at the first view whose
+          // ArkUI hit test consumes the event: continuing duplicates the
+          // event on every lower active view (issue #2500), while breaking
+          // unconditionally would starve non-overlapping lower views of
+          // their own pointers (a non-consuming view means the touch point
+          // is outside its bounds, so the next lower view is tried).
+          if (consumed) {
+            break;
           }
         } else {
           //如果触摸事件为OH_NATIVEXCOMPONENT_DOWN=0，且只有一个手指，说明是下一次点击了，这时候需要清空上一次的数据
