@@ -21,6 +21,7 @@ import 'package:flutter_tools/src/cache.dart';
 import 'package:flutter_tools/src/convert.dart';
 import 'package:flutter_tools/src/features.dart';
 import 'package:flutter_tools/src/ios/plist_parser.dart';
+import 'package:flutter_tools/src/ohos/ohos_sdk.dart';
 import 'package:flutter_tools/src/project.dart';
 import 'package:flutter_tools/src/resident_runner.dart';
 import 'package:flutter_tools/src/version.dart';
@@ -31,8 +32,8 @@ class FakeDyldEnvironmentArtifact extends ArtifactSet {
   FakeDyldEnvironmentArtifact() : super(DevelopmentArtifact.iOS);
   @override
   Map<String, String> get environment => <String, String>{
-    'DYLD_LIBRARY_PATH': '/path/to/libraries',
-  };
+        'DYLD_LIBRARY_PATH': '/path/to/libraries',
+      };
 
   @override
   Future<bool> isUpToDate(FileSystem fileSystem) => Future<bool>.value(true);
@@ -58,8 +59,8 @@ class FakeProcess implements Process {
     IOSink? stdin,
     this.stdout = const Stream<List<int>>.empty(),
     this.stderr = const Stream<List<int>>.empty(),
-  }) : exitCode = exitCode ?? Future<int>.value(0),
-       stdin = stdin ?? MemoryIOSink();
+  })  : exitCode = exitCode ?? Future<int>.value(0),
+        stdin = stdin ?? MemoryIOSink();
 
   @override
   final int pid;
@@ -205,7 +206,8 @@ class MemoryIOSink implements IOSink {
   }
 
   String getAndClear() {
-    final String result = utf8.decode(writes.expand((List<int> l) => l).toList());
+    final String result =
+        utf8.decode(writes.expand((List<int> l) => l).toList());
     clear();
     return result;
   }
@@ -283,8 +285,10 @@ class FakeStdio extends Stdio {
   @override
   bool hasTerminal = false;
 
-  List<String> get writtenToStdout => _stdout.writes.map<String>(_stdout.encoding.decode).toList();
-  List<String> get writtenToStderr => _stderr.writes.map<String>(_stderr.encoding.decode).toList();
+  List<String> get writtenToStdout =>
+      _stdout.writes.map<String>(_stdout.encoding.decode).toList();
+  List<String> get writtenToStderr =>
+      _stderr.writes.map<String>(_stderr.encoding.decode).toList();
 }
 
 class FakeStdin extends Fake implements Stdin {
@@ -516,6 +520,7 @@ class FakeFlutterVersion implements FlutterVersion {
 // config. If not otherwise specified, all values default to false.
 class TestFeatureFlags implements FeatureFlags {
   TestFeatureFlags({
+    this.isOhosEnabled = false,
     this.isLinuxEnabled = false,
     this.isMacOSEnabled = false,
     this.isWebEnabled = false,
@@ -533,6 +538,9 @@ class TestFeatureFlags implements FeatureFlags {
     this.isLLDBDebuggingEnabled = false,
     this.isUISceneMigrationEnabled = false,
   });
+
+  @override
+  final bool isOhosEnabled;
 
   @override
   final bool isLinuxEnabled;
@@ -585,6 +593,7 @@ class TestFeatureFlags implements FeatureFlags {
   @override
   bool isEnabled(Feature feature) {
     return switch (feature) {
+      flutterOhosFeature => isOhosEnabled,
       flutterWebFeature => isWebEnabled,
       flutterLinuxDesktopFeature => isLinuxEnabled,
       flutterMacOSDesktopFeature => isMacOSEnabled,
@@ -606,6 +615,7 @@ class TestFeatureFlags implements FeatureFlags {
 
   @override
   List<Feature> get allFeatures => const <Feature>[
+    flutterOhosFeature,
     flutterWebFeature,
     flutterLinuxDesktopFeature,
     flutterMacOSDesktopFeature,
@@ -746,6 +756,28 @@ class FakeAndroidSdk extends Fake implements AndroidSdk {
 
   @override
   AndroidSdkVersion? latestVersion;
+}
+
+class FakeHmosSdk extends Fake implements HmosSdk {
+  FakeHmosSdk({this.sdkPath = '/fake/hmos/sdk'});
+
+  @override
+  final String sdkPath;
+
+  @override
+  String get name => 'HarmonyOSSDK';
+
+  @override
+  String? get hdcPath => null;
+
+  @override
+  String? get npmPath => null;
+
+  @override
+  List<String> get apiAvailable => <String>[];
+
+  @override
+  bool get isValidDirectory => true;
 }
 
 class FakeAndroidStudio extends Fake implements AndroidStudio {

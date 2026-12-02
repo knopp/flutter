@@ -232,6 +232,9 @@ class Typography with Diagnosticable {
       case TargetPlatform.linux:
         black ??= blackHelsinki;
         white ??= whiteHelsinki;
+      case TargetPlatform.ohos:
+        black ??= blackHelsinki;
+        white ??= whiteHelsinki;
       case null:
         break;
     }

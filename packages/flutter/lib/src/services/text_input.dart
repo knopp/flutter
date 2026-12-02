@@ -13,7 +13,17 @@ library;
 
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'dart:ui' show FlutterView, FontWeight, Locale, Offset, Rect, Size, TextAlign, TextDirection;
+import 'dart:ui'
+    show
+        FlutterView,
+        FontWeight,
+        Locale,
+        Offset,
+        PointerDeviceKind,
+        Rect,
+        Size,
+        TextAlign,
+        TextDirection;
 
 import 'package:flutter/foundation.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
@@ -531,6 +541,7 @@ class TextInputConfiguration {
     this.allowedMimeTypes = const <String>[],
     this.enableDeltaModel = false,
     this.hintLocales = const <Locale>[],
+    this.deviceKind = PointerDeviceKind.unknown,
   }) : smartDashesType =
            smartDashesType ?? (obscureText ? SmartDashesType.disabled : SmartDashesType.enabled),
        smartQuotesType =
@@ -723,6 +734,7 @@ class TextInputConfiguration {
     AutofillConfiguration? autofillConfiguration,
     bool? enableDeltaModel,
     List<Locale>? hintLocales,
+    PointerDeviceKind? deviceKind,
   }) {
     return TextInputConfiguration(
       viewId: viewId ?? this.viewId,
@@ -744,6 +756,7 @@ class TextInputConfiguration {
       autofillConfiguration: autofillConfiguration ?? this.autofillConfiguration,
       enableDeltaModel: enableDeltaModel ?? this.enableDeltaModel,
       hintLocales: hintLocales ?? this.hintLocales,
+      deviceKind: deviceKind ?? this.deviceKind,
     );
   }
 
@@ -771,6 +784,9 @@ class TextInputConfiguration {
   ///
   /// Defaults to false.
   final bool enableDeltaModel;
+
+  /// Defaults to PointerDeviceKind.unknown. Cannot be null.
+  final PointerDeviceKind deviceKind;
 
   /// Returns a representation of this object as a JSON object.
   Map<String, dynamic> toJson() {

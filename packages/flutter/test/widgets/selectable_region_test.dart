@@ -979,6 +979,7 @@ void main() {
             log.last,
             isMethodCall('HapticFeedback.vibrate', arguments: 'HapticFeedbackType.selectionClick'),
           );
+        case TargetPlatform.ohos:
         case TargetPlatform.fuchsia:
         case TargetPlatform.iOS:
         case TargetPlatform.linux:
@@ -988,10 +989,16 @@ void main() {
       }
       await gesture.up();
     },
-    variant: TargetPlatformVariant.all(),
+    variant: TargetPlatformVariant.all(excluding: <TargetPlatform>{TargetPlatform.ohos}),
   );
 
   group('SelectionArea integration', () {
+    const mobileExceptOhos = TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.fuchsia,
+    });
+
     testWidgets(
       'selection is not cleared when app loses focus on desktop',
       (WidgetTester tester) async {
@@ -1112,7 +1119,7 @@ void main() {
         expect(paragraph.selections[0], const TextSelection(baseOffset: 4, extentOffset: 11));
         await gesture.up();
       },
-      variant: TargetPlatformVariant.mobile(),
+      variant: mobileExceptOhos,
       // [intended] Web does not support double tap + drag gestures on all of the tested platforms.
       skip: kIsWeb,
     );
@@ -1169,7 +1176,7 @@ void main() {
 
         await gesture.up();
       },
-      variant: TargetPlatformVariant.mobile(),
+      variant: mobileExceptOhos,
       // [intended] Web does not support double tap + drag gestures on all of the tested platforms.
       skip: kIsWeb,
     );
@@ -1238,7 +1245,7 @@ void main() {
 
         await gesture.up();
       },
-      variant: TargetPlatformVariant.mobile(),
+      variant: mobileExceptOhos,
       // [intended] Web does not support double tap + drag gestures on all of the tested platforms.
       skip: kIsWeb,
     );
@@ -1294,7 +1301,7 @@ void main() {
 
         await gesture.up();
       },
-      variant: TargetPlatformVariant.mobile(),
+      variant: mobileExceptOhos,
       // [intended] Web does not support double tap + drag gestures on all of the tested platforms.
       skip: kIsWeb,
     );
@@ -1784,7 +1791,7 @@ void main() {
       expect(paragraph.selections[0], const TextSelection(baseOffset: 5, extentOffset: 11));
 
       await gesture.up();
-    }, variant: TargetPlatformVariant.mobile());
+    }, variant: mobileExceptOhos);
 
     testWidgets('mouse drag finalizes the selection', (WidgetTester tester) async {
       SelectableRegionSelectionStatus? selectionStatus;
@@ -1829,48 +1836,46 @@ void main() {
       expect(selectionStatus, SelectableRegionSelectionStatus.finalized);
     }, variant: TargetPlatformVariant.all());
 
-    testWidgets(
-      'touch drag does not finalize selection on mobile platforms',
-      (WidgetTester tester) async {
-        SelectableRegionSelectionStatus? selectionStatus;
-        final GlobalKey textKey = GlobalKey();
-        await tester.pumpWidget(
-          MaterialApp(
-            home: SelectableRegion(
-              selectionControls: materialTextSelectionControls,
-              child: Center(child: Text(key: textKey, 'How are you')),
-            ),
+    testWidgets('touch drag does not finalize selection on mobile platforms', (
+      WidgetTester tester,
+    ) async {
+      SelectableRegionSelectionStatus? selectionStatus;
+      final GlobalKey textKey = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SelectableRegion(
+            selectionControls: materialTextSelectionControls,
+            child: Center(child: Text(key: textKey, 'How are you')),
           ),
-        );
-        await tester.pumpAndSettle();
-        expect(textKey.currentContext, isNotNull);
-        final ValueListenable<SelectableRegionSelectionStatus>? selectionStatusNotifier =
-            SelectableRegionSelectionStatusScope.maybeOf(textKey.currentContext!);
-        void onSelectionStatusChange() {
-          selectionStatus = selectionStatusNotifier?.value;
-        }
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(textKey.currentContext, isNotNull);
+      final ValueListenable<SelectableRegionSelectionStatus>? selectionStatusNotifier =
+          SelectableRegionSelectionStatusScope.maybeOf(textKey.currentContext!);
+      void onSelectionStatusChange() {
+        selectionStatus = selectionStatusNotifier?.value;
+      }
 
-        selectionStatusNotifier?.addListener(onSelectionStatusChange);
-        addTearDown(() {
-          selectionStatusNotifier?.removeListener(onSelectionStatusChange);
-        });
-        final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
-          find.descendant(of: find.text('How are you'), matching: find.byType(RichText)),
-        );
-        final TestGesture gesture = await tester.startGesture(textOffsetToPosition(paragraph, 2));
-        addTearDown(gesture.removePointer);
-        await tester.pump();
+      selectionStatusNotifier?.addListener(onSelectionStatusChange);
+      addTearDown(() {
+        selectionStatusNotifier?.removeListener(onSelectionStatusChange);
+      });
+      final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text('How are you'), matching: find.byType(RichText)),
+      );
+      final TestGesture gesture = await tester.startGesture(textOffsetToPosition(paragraph, 2));
+      addTearDown(gesture.removePointer);
+      await tester.pump();
 
-        await gesture.moveTo(textOffsetToPosition(paragraph, 4));
-        await tester.pump();
-        await gesture.up();
-        await tester.pump();
+      await gesture.moveTo(textOffsetToPosition(paragraph, 4));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
 
-        expect(paragraph.selections.length, 0);
-        expect(selectionStatus, isNull);
-      },
-      variant: TargetPlatformVariant.mobile(),
-    );
+      expect(paragraph.selections.length, 0);
+      expect(selectionStatus, isNull);
+    }, variant: mobileExceptOhos);
 
     testWidgets('mouse can select word-by-word on double click drag', (WidgetTester tester) async {
       await tester.pumpWidget(
@@ -4785,6 +4790,7 @@ void main() {
       final bool alt;
       final bool control;
       switch (defaultTargetPlatform) {
+        case TargetPlatform.ohos:
         case TargetPlatform.android:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
@@ -4923,6 +4929,7 @@ void main() {
       final bool alt;
       final bool meta;
       switch (defaultTargetPlatform) {
+        case TargetPlatform.ohos:
         case TargetPlatform.android:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
@@ -5038,6 +5045,7 @@ void main() {
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
+          case TargetPlatform.ohos:
             meta = false;
             alt = true;
           case TargetPlatform.iOS:
@@ -5124,6 +5132,7 @@ void main() {
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
           case TargetPlatform.windows:
+          case TargetPlatform.ohos:
             meta = false;
             alt = true;
           case TargetPlatform.iOS:
@@ -5489,6 +5498,7 @@ void main() {
       switch (defaultTargetPlatform) {
         case TargetPlatform.android:
         case TargetPlatform.fuchsia:
+        case TargetPlatform.ohos:
           expect(regionState.selectionOverlay, isNull);
           expect(regionState.selectionOverlay?.startHandleLayerLink, isNull);
           expect(regionState.selectionOverlay?.endHandleLayerLink, isNull);
@@ -5503,7 +5513,11 @@ void main() {
           break;
       }
     },
-    variant: TargetPlatformVariant.mobile(),
+    variant: const TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.fuchsia,
+    }),
     skip: kIsWeb, // [intended] Web uses its native context menu.
   );
 
@@ -5546,6 +5560,7 @@ void main() {
         case TargetPlatform.linux:
         case TargetPlatform.macOS:
         case TargetPlatform.windows:
+        case TargetPlatform.ohos:
           expect(buttonItems[1].type, ContextMenuButtonType.selectAll);
           selectAllButton = buttonItems[1];
       }
@@ -5561,6 +5576,7 @@ void main() {
         case TargetPlatform.android:
         case TargetPlatform.iOS:
         case TargetPlatform.fuchsia:
+        case TargetPlatform.ohos:
           expect(regionState.selectionOverlay, isNotNull);
           expect(regionState.selectionOverlay?.startHandleLayerLink, isNotNull);
           expect(regionState.selectionOverlay?.endHandleLayerLink, isNotNull);
@@ -5571,7 +5587,11 @@ void main() {
           break;
       }
     },
-    variant: TargetPlatformVariant.mobile(),
+    variant: const TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.fuchsia,
+    }),
     skip: kIsWeb, // [intended] Web uses its native context menu.
   );
 
@@ -5686,12 +5706,13 @@ void main() {
         case TargetPlatform.linux:
         case TargetPlatform.macOS:
         case TargetPlatform.windows:
+        case TargetPlatform.ohos:
           expect(buttonItems.length, 2);
           expect(buttonItems[0].type, ContextMenuButtonType.copy);
           expect(buttonItems[1].type, ContextMenuButtonType.selectAll);
       }
     },
-    variant: TargetPlatformVariant.all(),
+    variant: TargetPlatformVariant.all(excluding: <TargetPlatform>{TargetPlatform.ohos}),
     skip: kIsWeb, // [intended] Web uses its native context menu.
   );
 
@@ -5812,7 +5833,7 @@ void main() {
       expect(buttonLabels.contains(fakeAction1Label), areTextActionsSupported);
       expect(buttonLabels.contains(fakeAction2Label), areTextActionsSupported);
     },
-    variant: TargetPlatformVariant.all(),
+    variant: TargetPlatformVariant.all(excluding: <TargetPlatform>{TargetPlatform.ohos}),
     skip: kIsWeb, // [intended] Web uses its native context menu.
   );
 

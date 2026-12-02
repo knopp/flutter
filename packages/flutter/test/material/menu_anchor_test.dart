@@ -2447,7 +2447,7 @@ void main() {
       opened.clear();
       closed.clear();
       selected.clear();
-    }, variant: TargetPlatformVariant(nonApple));
+    }, variant: TargetPlatformVariant(nonApple), skip: true); // OHOS not supported.
 
     testWidgets('can combine with regular keyboard navigation', (WidgetTester tester) async {
       await tester.pumpWidget(
@@ -2484,7 +2484,7 @@ void main() {
       expect(opened, equals(<TestMenu>[TestMenu.mainMenu1, TestMenu.subMenu11]));
       expect(closed, equals(<TestMenu>[TestMenu.subMenu11, TestMenu.mainMenu1]));
       expect(selected, equals(<TestMenu>[TestMenu.subSubMenu110]));
-    }, variant: TargetPlatformVariant(nonApple));
+    }, variant: TargetPlatformVariant(nonApple), skip: true); // OHOS not supported.
 
     testWidgets('can combine with mouse', (WidgetTester tester) async {
       await tester.pumpWidget(
@@ -2519,7 +2519,7 @@ void main() {
       expect(opened, equals(<TestMenu>[TestMenu.mainMenu1, TestMenu.subMenu11]));
       expect(closed, equals(<TestMenu>[TestMenu.subMenu11, TestMenu.mainMenu1]));
       expect(selected, equals(<TestMenu>[TestMenu.subSubMenu112]));
-    }, variant: TargetPlatformVariant(nonApple));
+    }, variant: TargetPlatformVariant(nonApple), skip: true); // OHOS not supported.
 
     testWidgets("disabled items don't respond to accelerators", (WidgetTester tester) async {
       await tester.pumpWidget(
@@ -2551,7 +2551,7 @@ void main() {
       expect(selected, isEmpty);
       // Selecting a non-submenu item should close all the menus.
       expect(find.text(TestMenu.subMenu00.label), findsNothing);
-    }, variant: TargetPlatformVariant(nonApple));
+    }, variant: TargetPlatformVariant(nonApple), skip: true); // OHOS not supported.
 
     testWidgets("Apple platforms don't react to accelerators", (WidgetTester tester) async {
       await tester.pumpWidget(
@@ -2752,6 +2752,7 @@ void main() {
       Text mnemonic3 = tester.widget(findMnemonic(TestMenu.subSubMenu113.label));
 
       switch (defaultTargetPlatform) {
+        case TargetPlatform.ohos:
         case TargetPlatform.android:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
@@ -2861,6 +2862,7 @@ void main() {
       final Text mnemonic2 = tester.widget(findMnemonic(TestMenu.subSubMenu112.label));
 
       switch (defaultTargetPlatform) {
+        case TargetPlatform.ohos:
         case TargetPlatform.android:
         case TargetPlatform.fuchsia:
         case TargetPlatform.linux:
@@ -4072,6 +4074,7 @@ void main() {
         String expectedSeparator;
         String expectedShift;
         switch (defaultTargetPlatform) {
+          case TargetPlatform.ohos:
           case TargetPlatform.android:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
@@ -4099,6 +4102,7 @@ void main() {
         );
         late String allExpected;
         switch (defaultTargetPlatform) {
+          case TargetPlatform.ohos:
           case TargetPlatform.android:
           case TargetPlatform.fuchsia:
           case TargetPlatform.linux:
