@@ -106,16 +106,16 @@ extern const intptr_t kPlatformStrongDillSize;
 #include "third_party/skia/include/gpu/ganesh/vk/GrVkTypes.h"
 #ifdef IMPELLER_SUPPORTS_RENDERING
 #include "flutter/shell/platform/embedder/embedder_render_target_impeller.h"  // nogncheck
-#include "impeller/core/texture.h"                                  // nogncheck
-#include "impeller/renderer/backend/vulkan/context_vk.h"            // nogncheck
-#include "impeller/renderer/backend/vulkan/formats_vk.h"            // nogncheck
-#include "impeller/renderer/backend/vulkan/swapchain/surface_vk.h"  // nogncheck
+#include "impeller/core/texture.h"                        // nogncheck
+#include "impeller/renderer/backend/vulkan/context_vk.h"  // nogncheck
+#include "impeller/renderer/backend/vulkan/formats_vk.h"  // nogncheck
 #include "impeller/renderer/backend/vulkan/swapchain/transients_cache_vk.h"  // nogncheck
 #include "impeller/renderer/backend/vulkan/texture_wrapper_vk.h"  // nogncheck
-#include "impeller/renderer/context.h"                            // nogncheck
-#include "impeller/renderer/render_target.h"                      // nogncheck
-#endif  // IMPELLER_SUPPORTS_RENDERING
-#endif  // SHELL_ENABLE_VULKAN
+#include "impeller/renderer/backend/vulkan/wrapped_render_target_vk.h"  // nogncheck
+#include "impeller/renderer/context.h"        // nogncheck
+#include "impeller/renderer/render_target.h"  // nogncheck
+#endif                                        // IMPELLER_SUPPORTS_RENDERING
+#endif                                        // SHELL_ENABLE_VULKAN
 
 const int32_t kFlutterSemanticsNodeIdBatchEnd = -1;
 const int32_t kFlutterSemanticsCustomActionIdBatchEnd = -1;
@@ -260,6 +260,7 @@ static bool IsRendererValid(const FlutterRendererConfig* config) {
   return false;
 }
 
+#ifdef SHELL_ENABLE_GL
 #if FML_OS_LINUX || FML_OS_WIN
 static void* DefaultGLProcResolver(const char* name) {
   static fml::RefPtr<fml::NativeLibrary> proc_library =
@@ -273,7 +274,6 @@ static void* DefaultGLProcResolver(const char* name) {
 }
 #endif  // FML_OS_LINUX || FML_OS_WIN
 
-#ifdef SHELL_ENABLE_GL
 // Auxiliary function used to translate rectangles of type SkIRect to
 // FlutterRect.
 static FlutterRect DlIRectToFlutterRect(const flutter::DlIRect& dl_rect) {
@@ -1250,6 +1250,41 @@ MakeRenderTargetFromBackingStoreImpeller(
 #endif
 }
 
+#if defined(SHELL_ENABLE_VULKAN) && defined(IMPELLER_SUPPORTS_RENDERING)
+// The layout the embedder wants the backing store in once a layer is
+// rendered, or nullopt if it asked for one it can't be given.
+static std::optional<impeller::vk::ImageLayout> GetVulkanPresentationLayout(
+    const FlutterVulkanBackingStore* vulkan) {
+  // The engine zero-initializes the backing store it hands the embedder, so a
+  // zero nested size beside a written layout is an embedder that forgot to set
+  // it -- and whose layout is about to be ignored.
+  if (vulkan->struct_size == 0 &&
+      vulkan->presentation_layout !=
+          static_cast<uint32_t>(VK_IMAGE_LAYOUT_UNDEFINED)) {
+    FML_LOG(WARNING)
+        << "FlutterVulkanBackingStore.presentation_layout is ignored because "
+           "FlutterVulkanBackingStore.struct_size is 0.";
+  }
+  // Switch on the raw value: casting one outside the enum's range first
+  // would be undefined.
+  const uint32_t layout =
+      SAFE_ACCESS(vulkan, presentation_layout,
+                  static_cast<uint32_t>(VK_IMAGE_LAYOUT_UNDEFINED));
+  switch (layout) {
+    case VK_IMAGE_LAYOUT_UNDEFINED:
+      return impeller::vk::ImageLayout::eGeneral;
+    case VK_IMAGE_LAYOUT_GENERAL:
+    case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
+    case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
+    case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
+    case VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:
+      return static_cast<impeller::vk::ImageLayout>(layout);
+    default:
+      return std::nullopt;
+  }
+}
+#endif  // defined(SHELL_ENABLE_VULKAN) && defined(IMPELLER_SUPPORTS_RENDERING)
+
 static std::unique_ptr<flutter::EmbedderRenderTarget>
 MakeRenderTargetFromBackingStoreImpeller(
     FlutterBackingStore backing_store,
@@ -1290,6 +1325,14 @@ MakeRenderTargetFromBackingStoreImpeller(
     return nullptr;
   }
 
+  const auto presentation_layout = GetVulkanPresentationLayout(vulkan);
+  if (!presentation_layout.has_value()) {
+    FML_LOG(ERROR) << "Embedder asked for a Vulkan backing store to be "
+                      "presented in an unsupported layout: "
+                   << vulkan->presentation_layout;
+    return nullptr;
+  }
+
   const auto size = impeller::ISize(config.size.width, config.size.height);
 
   impeller::TextureDescriptor desc;
@@ -1312,8 +1355,6 @@ MakeRenderTargetFromBackingStoreImpeller(
     return nullptr;
   }
 
-  // TODO(https://github.com/flutter/flutter/issues/194238): Extract an
-  // offscreen render-target helper with configurable presentation layouts.
   // The MSAA and depth-stencil attachments come from the context's cache,
   // shared with every other render target of this size and format: an
   // embedder that hands out a new backing store each frame would otherwise
@@ -1325,20 +1366,36 @@ MakeRenderTargetFromBackingStoreImpeller(
                       "supplied Vulkan image.";
     return nullptr;
   }
-  auto surface = impeller::SurfaceVK::WrapSwapchainImage(
-      transients, texture_source, []() -> bool { return true; });
-  if (!surface) {
-    FML_LOG(ERROR) << "Could not wrap embedder supplied Vulkan image as a "
-                      "surface.";
+  auto render_target =
+      impeller::WrapRenderTargetVK(transients, texture_source, "BackingStore");
+  if (!render_target.has_value()) {
+    FML_LOG(ERROR) << "Could not make a render target from the embedder "
+                      "supplied Vulkan image.";
     return nullptr;
   }
 
-  auto render_target =
-      std::make_unique<impeller::RenderTarget>(surface->GetRenderTarget());
+  // The render passes leave the image in VK_IMAGE_LAYOUT_GENERAL. Anything
+  // else takes a barrier once the layer is done.
+  fml::closure did_render;
+  if (presentation_layout.value() != impeller::vk::ImageLayout::eGeneral) {
+    auto color0 = render_target->GetColorAttachment(0);
+    did_render = [context = aiks_context->GetContext(),
+                  image = color0.resolve_texture ? color0.resolve_texture
+                                                 : color0.texture,
+                  layout = presentation_layout.value()]() {
+      if (!impeller::TransitionWrappedImageVK(*context, image, layout)) {
+        FML_LOG(ERROR) << "Could not move the Vulkan backing store to "
+                       << impeller::vk::to_string(layout) << ".";
+      }
+    };
+  }
 
   return std::make_unique<flutter::EmbedderRenderTargetImpeller>(
-      backing_store, aiks_context, std::move(render_target),
-      on_release.Release(), /*framebuffer_destruction_callback=*/nullptr);
+      backing_store, aiks_context,
+      std::make_unique<impeller::RenderTarget>(
+          std::move(render_target.value())),
+      on_release.Release(), /*framebuffer_destruction_callback=*/nullptr,
+      std::move(did_render));
 #else
   return nullptr;
 #endif
@@ -2118,6 +2175,124 @@ CreateEmbedderSemanticsUpdateCallback(const FlutterProjectArgs* args,
   return nullptr;
 }
 
+namespace flutter {
+
+namespace {
+
+class EmbedderAssetMapping : public fml::Mapping {
+ public:
+  EmbedderAssetMapping(const uint8_t* data,
+                       size_t size,
+                       void* user_data,
+                       void (*asset_free_callback)(void*))
+      : data_(data),
+        size_(size),
+        user_data_(user_data),
+        asset_free_callback_(asset_free_callback) {}
+
+  ~EmbedderAssetMapping() override {
+    if (asset_free_callback_) {
+      asset_free_callback_(user_data_);
+    }
+  }
+
+  size_t GetSize() const override { return size_; }
+
+  const uint8_t* GetMapping() const override {
+    if (data_ == nullptr && size_ == 0) {
+      static const uint8_t kEmptyByte = 0;
+      return &kEmptyByte;
+    }
+    return data_;
+  }
+
+  bool IsDontNeedSafe() const override { return false; }
+
+ private:
+  const uint8_t* data_;
+  size_t size_;
+  void* user_data_;
+  void (*asset_free_callback_)(void*);
+
+  FML_DISALLOW_COPY_AND_ASSIGN(EmbedderAssetMapping);
+};
+
+}  // namespace
+
+class EmbedderAssetResolver final : public AssetResolver {
+ public:
+  explicit EmbedderAssetResolver(const FlutterAssetResolver* resolver)
+      : user_data_(SAFE_ACCESS(resolver, user_data, nullptr)),
+        find_asset_callback_(
+            SAFE_ACCESS(resolver, find_asset_callback, nullptr)) {}
+
+  ~EmbedderAssetResolver() override = default;
+
+  bool IsValid() const override { return find_asset_callback_ != nullptr; }
+
+  bool IsValidAfterAssetManagerChange() const override { return true; }
+
+  AssetResolver::AssetResolverType GetType() const override {
+    return AssetResolver::AssetResolverType::kEmbedderAssetResolver;
+  }
+
+  const EmbedderAssetResolver* as_embedder_asset_resolver() const override {
+    return this;
+  }
+
+  std::unique_ptr<fml::Mapping> GetAsMapping(
+      const std::string& asset_name) const override {
+    if (!find_asset_callback_) {
+      return nullptr;
+    }
+    FlutterAsset asset = {};
+    asset.struct_size = sizeof(FlutterAsset);
+    const FlutterAsset* asset_ptr = &asset;
+    const bool found =
+        find_asset_callback_(user_data_, asset_name.c_str(), &asset);
+    if (!found) {
+      auto free_cb = SAFE_ACCESS(asset_ptr, asset_free_callback, nullptr);
+      if (free_cb) {
+        free_cb(SAFE_ACCESS(asset_ptr, user_data, nullptr));
+      }
+      return nullptr;
+    }
+    const uint8_t* data = SAFE_ACCESS(asset_ptr, data, nullptr);
+    const size_t size = SAFE_ACCESS(asset_ptr, size, 0);
+    if (data == nullptr && size > 0) {
+      FML_LOG(ERROR) << "Asset resolver returned null data with non-zero "
+                        "size for asset: "
+                     << asset_name;
+      auto free_cb = SAFE_ACCESS(asset_ptr, asset_free_callback, nullptr);
+      if (free_cb) {
+        free_cb(SAFE_ACCESS(asset_ptr, user_data, nullptr));
+      }
+      return nullptr;
+    }
+    return std::make_unique<EmbedderAssetMapping>(
+        data, size, SAFE_ACCESS(asset_ptr, user_data, nullptr),
+        SAFE_ACCESS(asset_ptr, asset_free_callback, nullptr));
+  }
+
+  bool operator==(const AssetResolver& other) const override {
+    const EmbedderAssetResolver* other_resolver =
+        other.as_embedder_asset_resolver();
+    if (!other_resolver) {
+      return false;
+    }
+    return user_data_ == other_resolver->user_data_ &&
+           find_asset_callback_ == other_resolver->find_asset_callback_;
+  }
+
+ private:
+  void* user_data_;
+  bool (*find_asset_callback_)(void*, const char*, FlutterAsset*);
+
+  FML_DISALLOW_COPY_AND_ASSIGN(EmbedderAssetResolver);
+};
+
+}  // namespace flutter
+
 FlutterEngineResult FlutterEngineRun(size_t version,
                                      const FlutterRendererConfig* config,
                                      const FlutterProjectArgs* args,
@@ -2158,10 +2333,18 @@ FlutterEngineResult FlutterEngineInitialize(size_t version,
                               "The Flutter project arguments were missing.");
   }
 
-  if (SAFE_ACCESS(args, assets_path, nullptr) == nullptr) {
+  const char* assets_path = SAFE_ACCESS(args, assets_path, nullptr);
+  const FlutterAssetResolver* asset_resolver =
+      SAFE_ACCESS(args, asset_resolver, nullptr);
+  if (assets_path == nullptr && asset_resolver == nullptr) {
     return LOG_EMBEDDER_ERROR(
         kInvalidArguments,
         "The assets path in the Flutter project arguments was missing.");
+  }
+  if (asset_resolver != nullptr &&
+      SAFE_ACCESS(asset_resolver, find_asset_callback, nullptr) == nullptr) {
+    return LOG_EMBEDDER_ERROR(
+        kInvalidArguments, "Asset resolver must specify find_asset_callback.");
   }
 
   if (SAFE_ACCESS(args, main_path__unused__, nullptr) != nullptr) {
@@ -2225,7 +2408,7 @@ FlutterEngineResult FlutterEngineInitialize(size_t version,
   }
 
   settings.icu_data_path = icu_data_path;
-  settings.assets_path = args->assets_path;
+  settings.assets_path = assets_path != nullptr ? assets_path : "";
   settings.leak_vm = !SAFE_ACCESS(args, shutdown_dart_vm_when_done, false);
   settings.old_gen_heap_size = SAFE_ACCESS(args, dart_old_gen_heap_size, -1);
   settings.enable_wide_gamut = SAFE_ACCESS(args, enable_wide_gamut, false);
@@ -2235,7 +2418,7 @@ FlutterEngineResult FlutterEngineInitialize(size_t version,
     const std::string kApplicationKernelSnapshotFileName = "kernel_blob.bin";
     std::string application_kernel_path = fml::paths::JoinPaths(
         {settings.assets_path, kApplicationKernelSnapshotFileName});
-    if (!fml::IsFile(application_kernel_path)) {
+    if (asset_resolver == nullptr && !fml::IsFile(application_kernel_path)) {
       return LOG_EMBEDDER_ERROR(
           kInvalidArguments,
           "Not running in AOT mode but could not resolve the kernel binary.");
@@ -2586,8 +2769,27 @@ FlutterEngineResult FlutterEngineInitialize(size_t version,
     }
   };
 
-  auto run_configuration =
-      flutter::RunConfiguration::InferFromSettings(settings);
+  std::shared_ptr<flutter::AssetManager> asset_manager;
+  if (asset_resolver != nullptr) {
+    asset_manager = std::make_shared<flutter::AssetManager>();
+    if (!asset_manager->PushBack(
+            std::make_unique<flutter::EmbedderAssetResolver>(asset_resolver))) {
+      return LOG_EMBEDDER_ERROR(kInvalidArguments,
+                                "Asset resolver was invalid.");
+    }
+    std::weak_ptr<flutter::AssetManager> weak_asset_manager = asset_manager;
+    settings.vmservice_kernel =
+        [weak_asset_manager]() -> std::unique_ptr<fml::Mapping> {
+      if (auto mgr = weak_asset_manager.lock()) {
+        return mgr->GetAsMapping("vmservice_snapshot.dill");
+      }
+      return nullptr;
+    };
+  }
+
+  auto run_configuration = flutter::RunConfiguration::InferFromSettings(
+      settings, nullptr, flutter::IsolateLaunchType::kNewGroup,
+      std::move(asset_manager));
 
   if (SAFE_ACCESS(args, custom_dart_entrypoint, nullptr) != nullptr) {
     auto dart_entrypoint = std::string{args->custom_dart_entrypoint};
